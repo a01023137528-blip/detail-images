@@ -71,6 +71,7 @@
   .meta{padding:10px 11px 11px;display:flex;flex-direction:column;gap:8px}
   .fname{font-size:12.5px;font-weight:600;overflow-wrap:anywhere}
   .fsize{font-size:11.5px;color:var(--muted)}
+  .fname .dir{color:var(--muted);font-weight:500}
   .actions{display:flex;gap:6px}
   .actions button{flex:1;padding:7px 8px;font-size:12px;border-radius:8px}
   .empty{color:var(--muted);font-size:13.5px;padding:14px 0;text-align:center}
@@ -170,20 +171,23 @@
   var REPO  = "detail-images";
   var BRANCH = "main";
 
-  // 저장소 이미지 목록을 API에서 못 불러올 때를 대비한 기본 목록입니다.
-  // (이미지를 추가하면 아래 배열에도 이름을 넣어두면 목록이 항상 보입니다.)
-  var FALLBACK = ["sample-banner.png"];
+  // API에서 목록을 못 불러올 때를 대비한 기본 목록입니다. (images/ 기준 상대경로)
+  var FALLBACK = [{ rel: "sample-banner.png", size: 47812 }];
 
-  var cdnBase  = "https://cdn.jsdelivr.net/gh/" + OWNER + "/" + REPO + "@" + BRANCH + "/images/";
-  var pageBase = "https://" + OWNER + ".github.io/" + REPO + "/images/";
-  var rawBase  = "https://raw.githubusercontent.com/" + OWNER + "/" + REPO + "/" + BRANCH + "/images/";
+  var cdnRoot   = "https://cdn.jsdelivr.net/gh/" + OWNER + "/" + REPO + "@" + BRANCH + "/";
+  var pagesRoot = "https://" + OWNER + ".github.io/" + REPO + "/";
+  var rawRoot   = "https://raw.githubusercontent.com/" + OWNER + "/" + REPO + "/" + BRANCH + "/";
+  var IMG_RE    = /\.(png|jpe?g|gif|webp|svg|avif)$/i;
+
+  function enc(rel){ return rel.split("/").map(encodeURIComponent).join("/"); }
+  function cdnUrl(rel){ return cdnRoot + "images/" + enc(rel); }
 
   document.getElementById("repoLink").href = "https://github.com/" + OWNER + "/" + REPO;
   document.getElementById("repoLink").textContent = OWNER + "/" + REPO;
-  document.querySelectorAll('a[href*="/upload/"]').forEach(function(a){
+  Array.prototype.forEach.call(document.querySelectorAll('a[href*="/upload/"]'), function(a){
     a.href = "https://github.com/" + OWNER + "/" + REPO + "/upload/" + BRANCH + "/images";
   });
-  document.getElementById("pagesBase").textContent = pageBase + "파일명.png";
+  document.getElementById("pagesBase").textContent = pagesRoot + "images/파일명.png";
 
   var grid = document.getElementById("grid");
   var countEl = document.getElementById("count");
@@ -198,16 +202,7 @@
     t.textContent = msg || "복사했어요";
     t.classList.add("show");
     clearTimeout(t._h);
-    t._h = setTimeout(function(){ t.classList.remove("show"); }, 1600);
-  }
-
-  function copy(text, msg){
-    function done(){ toast(msg); }
-    if (navigator.clipboard && window.isSecureContext){
-      navigator.clipboard.writeText(text).then(done, function(){ legacyCopy(text, done); });
-    } else {
-      legacyCopy(text, done);
-    }
+    t._h = setTimeout(function(){ t.classList.remove("show"); }, 1700);
   }
   function legacyCopy(text, done){
     var ta = document.createElement("textarea");
@@ -217,48 +212,55 @@
     ta.style.top = "-1000px";
     document.body.appendChild(ta);
     ta.select();
-    try { document.execCommand("copy"); } catch(e) {}
+    try { document.execCommand("copy"); } catch(e){}
     document.body.removeChild(ta);
     done();
   }
-
+  function copy(text, msg){
+    var done = function(){ toast(msg); };
+    if (navigator.clipboard && window.isSecureContext){
+      navigator.clipboard.writeText(text).then(done, function(){ legacyCopy(text, done); });
+    } else {
+      legacyCopy(text, done);
+    }
+  }
   function humanSize(b){
     if (b == null) return "";
     if (b < 1024) return b + " B";
     if (b < 1024*1024) return (b/1024).toFixed(0) + " KB";
     return (b/1024/1024).toFixed(2) + " MB";
   }
-
   function esc(s){
     return String(s).replace(/[&<>"']/g, function(c){
       return ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c];
     });
   }
+  function tagFor(rel){ return '<img src="' + cdnUrl(rel) + '" alt="' + rel + '">'; }
 
   function render(){
     var q = (qEl.value || "").trim().toLowerCase();
-    visible = files.filter(function(f){ return !q || f.name.toLowerCase().indexOf(q) >= 0; });
+    visible = files.filter(function(f){ return !q || f.rel.toLowerCase().indexOf(q) >= 0; });
     countEl.innerHTML = "전체 <b>" + files.length + "</b>개" + (q ? " · 검색 <b>" + visible.length + "</b>개" : "");
     emptyEl.style.display = files.length ? "none" : "block";
     grid.innerHTML = "";
     visible.forEach(function(f){
-      var url = cdnBase + f.name;
+      var parts = f.rel.split("/");
+      var label = parts[parts.length - 1];
+      var dir = parts.length > 1 ? parts.slice(0, -1).join("/") + "/" : "";
       var card = document.createElement("div");
       card.className = "card";
       card.innerHTML =
-        '<div class="thumb"><img loading="lazy" alt="' + esc(f.name) + '" src="' + cdnBase + encodeURIComponent(f.name) + '"></div>' +
+        '<div class="thumb"><img loading="lazy" alt="' + esc(f.rel) + '" src="' + cdnUrl(f.rel) + '"></div>' +
         '<div class="meta">' +
-          '<div class="fname">' + esc(f.name) + '</div>' +
+          '<div class="fname">' + (dir ? '<span class="dir">' + esc(dir) + '</span>' : '') + esc(label) + '</div>' +
           '<div class="fsize">' + humanSize(f.size) + '</div>' +
           '<div class="actions">' +
             '<button class="primary" data-act="url">URL 복사</button>' +
             '<button data-act="tag">&lt;img&gt; 복사</button>' +
           '</div>' +
         '</div>';
-      card.querySelector('[data-act="url"]').addEventListener("click", function(){ copy(url, "이미지 URL 복사 완료"); });
-      card.querySelector('[data-act="tag"]').addEventListener("click", function(){
-        copy('<img src="' + url + '" alt="' + f.name + '">', "<img> 태그 복사 완료");
-      });
+      card.querySelector('[data-act="url"]').addEventListener("click", function(){ copy(cdnUrl(f.rel), "이미지 URL 복사 완료"); });
+      card.querySelector('[data-act="tag"]').addEventListener("click", function(){ copy(tagFor(f.rel), "<img> 태그 복사 완료"); });
       card.querySelector(".thumb").addEventListener("click", function(){ openLightbox(f); });
       grid.appendChild(card);
     });
@@ -269,8 +271,8 @@
   var current = null;
   function openLightbox(f){
     current = f;
-    lbImg.src = cdnBase + encodeURIComponent(f.name);
-    lbImg.alt = f.name;
+    lbImg.src = cdnUrl(f.rel);
+    lbImg.alt = f.rel;
     lb.classList.add("show");
   }
   function closeLightbox(){ lb.classList.remove("show"); lbImg.src = ""; current = null; }
@@ -278,26 +280,26 @@
   lb.addEventListener("click", function(e){ if (e.target === lb) closeLightbox(); });
   document.addEventListener("keydown", function(e){ if (e.key === "Escape") closeLightbox(); });
   document.getElementById("lbCopyUrl").addEventListener("click", function(){
-    if (current) copy(cdnBase + current.name, "이미지 URL 복사 완료");
+    if (current) copy(cdnUrl(current.rel), "이미지 URL 복사 완료");
   });
   document.getElementById("lbCopyTag").addEventListener("click", function(){
-    if (current) copy('<img src="' + cdnBase + current.name + '" alt="' + current.name + '">', "<img> 태그 복사 완료");
+    if (current) copy(tagFor(current.rel), "<img> 태그 복사 완료");
   });
 
-  document.querySelectorAll("[data-copy]").forEach(function(btn){
+  Array.prototype.forEach.call(document.querySelectorAll("[data-copy]"), function(btn){
     btn.addEventListener("click", function(){ copy(btn.getAttribute("data-copy"), "기본 주소 복사 완료"); });
   });
 
   qEl.addEventListener("input", render);
   document.getElementById("reload").addEventListener("click", function(){ load(true); });
 
-  var CACHE_KEY = "detail-images-list-v1";
+  var CACHE_KEY = "detail-images-list-v2";
   function readCache(){
     try {
       var raw = localStorage.getItem(CACHE_KEY);
       if (!raw) return null;
       var o = JSON.parse(raw);
-      if (!o || !o.at || (Date.now() - o.at) > 1000*60*10) return null;
+      if (!o || !o.at || (Date.now() - o.at) > 1000*60*10 || !o.files) return null;
       return o.files;
     } catch(e){ return null; }
   }
@@ -305,29 +307,46 @@
     try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), files: list })); } catch(e){}
   }
 
-  function normalize(list){
-    var ok = /\.(png|jpe?g|gif|webp|svg|avif)$/i;
+  function normalizeTree(data){
+    if (!data || !Array.isArray(data.tree)) throw new Error("unexpected response");
+    return data.tree
+      .filter(function(it){ return it.type === "blob" && it.path.indexOf("images/") === 0 && IMG_RE.test(it.path); })
+      .map(function(it){ return { rel: it.path.slice("images/".length), size: it.size }; })
+      .filter(function(f){ return f.rel; })
+      .sort(function(a,b){ return a.rel < b.rel ? 1 : a.rel > b.rel ? -1 : 0; });
+  }
+  function normalizeContents(list){
+    if (!Array.isArray(list)) throw new Error("unexpected response");
     return list
-      .filter(function(f){ return f && f.type === "file" && ok.test(f.name); })
-      .map(function(f){ return { name: f.name, size: f.size }; })
-      .sort(function(a,b){ return a.name < b.name ? 1 : a.name > b.name ? -1 : 0; });
+      .filter(function(f){ return f && f.type === "file" && IMG_RE.test(f.name); })
+      .map(function(f){ return { rel: f.name, size: f.size }; })
+      .sort(function(a,b){ return a.rel < b.rel ? 1 : a.rel > b.rel ? -1 : 0; });
+  }
+
+  function fetchJSON(url){
+    return fetch(url, { headers: { "Accept": "application/vnd.github+json" }, cache: "no-store" })
+      .then(function(r){
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      });
   }
 
   function load(force){
     var cached = !force && readCache();
     if (cached && cached.length){ files = cached; render(); }
-    else if (!files.length){ files = normalize(FALLBACK.map(function(n){ return { name:n, type:"file", size:null }; })); render(); }
+    else if (!files.length){ files = FALLBACK.slice(); render(); }
 
-    var api = "https://api.github.com/repos/" + OWNER + "/" + REPO + "/contents/images?ref=" + BRANCH;
     statusEl.textContent = "최신 목록을 확인하는 중…";
-    fetch(api, { headers: { "Accept": "application/vnd.github+json" }, cache: "no-store" })
-      .then(function(r){
-        if (!r.ok) throw new Error("HTTP " + r.status);
-        return r.json();
+    var treeUrl = "https://api.github.com/repos/" + OWNER + "/" + REPO + "/git/trees/" + BRANCH + "?recursive=1";
+    var contentsUrl = "https://api.github.com/repos/" + OWNER + "/" + REPO + "/contents/images?ref=" + BRANCH;
+
+    fetchJSON(treeUrl)
+      .then(normalizeTree)
+      .catch(function(){
+        return fetchJSON(contentsUrl).then(normalizeContents);
       })
-      .then(function(data){
-        if (!Array.isArray(data)) throw new Error("unexpected response");
-        files = normalize(data);
+      .then(function(list){
+        files = list;
         render();
         writeCache(files);
         statusEl.textContent = "최신 목록 " + new Date().toLocaleTimeString("ko-KR") + " 기준 · 새 이미지는 1~2분 뒤 이 목록에 나타납니다.";
