@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>상세페이지 이미지 호스팅 · detail-images</title>
+<meta name="description" content="상세페이지용 이미지를 올리고 바로 쓸 수 있는 이미지 URL을 복사하는 페이지">
+<style>
+  :root{
+    --bg:#0f1115;
+    --panel:#171a21;
+    --panel-2:#1e222b;
+    --line:#2a2f3a;
+    --text:#eceff4;
+    --muted:#9aa4b2;
+    --accent:#7c9cff;
+    --accent-2:#4ade80;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:radial-gradient(1200px 600px at 15% -10%, #1c2333 0%, transparent 60%), var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic","Noto Sans KR",sans-serif;
+    -webkit-font-smoothing:antialiased;
+    line-height:1.55;
+    padding:22px 16px 64px;
+  }
+  .wrap{max-width:1040px;margin:0 auto}
+  header.top{margin-bottom:22px}
+  .eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:700}
+  h1{font-size:26px;margin:6px 0 8px;letter-spacing:-.02em}
+  .sub{color:var(--muted);font-size:14px;margin:0}
+  .sub a{color:var(--accent);text-decoration:none}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin:16px 0}
+  .panel h2{font-size:15px;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+  .panel h2 .n{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#0b1020;font-size:12px;font-weight:800}
+  .urlrow{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}
+  .urlrow code{
+    flex:1 1 320px;min-width:0;background:var(--panel-2);border:1px solid var(--line);
+    border-radius:10px;padding:10px 12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+    font-size:12.5px;color:#cfe0ff;overflow-wrap:anywhere
+  }
+  .urlrow .label{flex:0 0 auto;font-size:12px;color:var(--muted);min-width:104px}
+  button{
+    font:inherit;font-size:13px;font-weight:600;color:var(--text);background:var(--panel-2);
+    border:1px solid var(--line);border-radius:10px;padding:9px 13px;cursor:pointer;
+    transition:background .15s,border-color .15s,transform .05s;
+  }
+  button:hover{background:#262c38;border-color:#3a4152}
+  button:active{transform:scale(.98)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#0b1020}
+  button.primary:hover{background:#93aeff;border-color:#93aeff}
+  .hint{font-size:12.5px;color:var(--muted);margin:10px 0 0}
+  ol.steps{margin:0;padding-left:20px;font-size:13.5px;color:#c9d2df}
+  ol.steps li{margin:6px 0}
+  ol.steps code{background:var(--panel-2);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:12px}
+  .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 14px}
+  .count{font-size:13px;color:var(--muted)}
+  .count b{color:var(--text)}
+  input[type="search"]{
+    flex:1 1 220px;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;
+    padding:9px 12px;color:var(--text);font:inherit;font-size:13px;outline:none
+  }
+  input[type="search"]:focus{border-color:var(--accent)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+  .card{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+  .thumb{position:relative;aspect-ratio:4/3;background:#0c0f14 repeating-conic-gradient(#12161d 0% 25%, #0c0f14 0% 50%) 50%/18px 18px;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:zoom-in}
+  .thumb img{width:100%;height:100%;object-fit:contain;display:block}
+  .meta{padding:10px 11px 11px;display:flex;flex-direction:column;gap:8px}
+  .fname{font-size:12.5px;font-weight:600;overflow-wrap:anywhere}
+  .fsize{font-size:11.5px;color:var(--muted)}
+  .actions{display:flex;gap:6px}
+  .actions button{flex:1;padding:7px 8px;font-size:12px;border-radius:8px}
+  .empty{color:var(--muted);font-size:13.5px;padding:14px 0;text-align:center}
+  footer{margin-top:28px;font-size:12px;color:#6f7887;text-align:center}
+  .toast{
+    position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);opacity:0;
+    background:#e8eefc;color:#0b1020;font-size:13px;font-weight:700;
+    padding:10px 16px;border-radius:999px;pointer-events:none;transition:opacity .18s,transform .18s;z-index:50
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  /* lightbox */
+  .lb{position:fixed;inset:0;background:rgba(6,8,12,.92);display:none;align-items:center;justify-content:center;z-index:60;padding:20px}
+  .lb.show{display:flex}
+  .lb img{max-width:100%;max-height:82vh;object-fit:contain;border-radius:8px}
+  .lb .bar{position:absolute;left:0;right:0;bottom:18px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:0 16px}
+  .lb .close{position:absolute;top:14px;right:16px;font-size:20px;background:transparent;border:0;color:#fff}
+  .note{border-left:3px solid var(--accent);background:#151a24;padding:10px 12px;border-radius:0 10px 10px 0;font-size:12.5px;color:#bac4d3;margin:12px 0 0}
+  @media (max-width:560px){
+    body{padding:18px 12px 56px}
+    h1{font-size:22px}
+    .urlrow .label{min-width:auto;width:100%}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="eyebrow">Detail Image Hosting</div>
+    <h1>상세페이지 이미지 호스팅</h1>
+    <p class="sub">
+      <a id="repoLink" href="https://github.com/OWNER/REPO" target="_blank" rel="noopener">OWNER/REPO</a> ·
+      이미지를 올리면 바로 쓸 수 있는 주소가 생깁니다. 아래 카드에서 <b>URL 복사</b>만 누르세요.
+    </p>
+  </header>
+
+  <section class="panel">
+    <h2><span class="n">1</span>이미지 주소 형식</h2>
+    <div class="urlrow">
+      <span class="label">CDN (추천)</span>
+      <code>https://cdn.jsdelivr.net/gh/OWNER/REPO@main/images/파일명.png</code>
+      <button data-copy="https://cdn.jsdelivr.net/gh/OWNER/REPO@main/images/">복사</button>
+    </div>
+    <div class="urlrow">
+      <span class="label">GitHub Pages</span>
+      <code id="pagesBase">https://OWNER.github.io/REPO/images/파일명.png</code>
+      <button data-copy="https://OWNER.github.io/REPO/images/">복사</button>
+    </div>
+    <div class="urlrow">
+      <span class="label">Raw (백업)</span>
+      <code>https://raw.githubusercontent.com/OWNER/REPO/main/images/파일명.png</code>
+      <button data-copy="https://raw.githubusercontent.com/OWNER/REPO/main/images/">복사</button>
+    </div>
+    <p class="hint">파일명 뒤에 확장자까지 붙여야 합니다. 파일명은 영문·숫자·하이픈(<code style="font-size:12px">-</code>)만 쓰면 어디서든 깨지지 않아요. 예: <code style="font-size:12px">2026-11-26-detail-01.png</code></p>
+  </section>
+
+  <section class="panel">
+    <h2><span class="n">2</span>이미지 올리는 방법</h2>
+    <ol class="steps">
+      <li><b>제게 보내주기 (가장 쉬움)</b> — 채팅에 이미지를 올리면 제가 <code>images/</code>에 넣고 URL까지 뽑아 드립니다.</li>
+      <li><b>직접 올리기</b> — 저장소의 <a href="https://github.com/OWNER/REPO/upload/main/images" target="_blank" rel="noopener" style="color:var(--accent)">images 폴더에 업로드</a> 페이지를 열어 파일을 끌어다 놓고 <b>Commit changes</b>를 누르면 끝입니다.</li>
+      <li>올린 뒤 이 페이지를 새로고침하면 아래 목록에 자동으로 나타납니다. (반영까지 1~2분 걸릴 수 있어요)</li>
+    </ol>
+    <div class="note">상세페이지에 넣을 때는 <b>CDN 주소</b>를 권장합니다. 빠르고, GitHub Pages가 잠시 멈춰도 이미지는 그대로 뜹니다.</div>
+  </section>
+
+  <section class="panel">
+    <h2><span class="n">3</span>이미지 목록</h2>
+    <div class="toolbar">
+      <span class="count" id="count">불러오는 중…</span>
+      <input type="search" id="q" placeholder="파일명 검색 (예: detail-01)">
+      <button id="reload">새로고침</button>
+    </div>
+    <div class="grid" id="grid"></div>
+    <div class="empty" id="empty" style="display:none">이미지가 아직 없습니다. 위 방법으로 하나 올려 보세요!</div>
+    <p class="hint" id="status"></p>
+  </section>
+
+  <footer>무료 이미지 호스팅 · GitHub + jsDelivr / Pages · 이 페이지는 저장소의 <code>index.html</code>입니다.</footer>
+</div>
+
+<div class="toast" id="toast">복사했어요</div>
+<div class="lb" id="lb">
+  <button class="close" id="lbClose" aria-label="닫기">✕</button>
+  <img id="lbImg" alt="">
+  <div class="bar">
+    <button class="primary" id="lbCopyUrl">URL 복사</button>
+    <button id="lbCopyTag">&lt;img&gt; 태그 복사</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var OWNER = "OWNER";
+  var REPO  = "REPO";
+  var BRANCH = "main";
+
+  // 저장소 이미지 목록을 API에서 못 불러올 때를 대비한 기본 목록입니다.
+  // (이미지를 추가하면 아래 배열에도 이름을 넣어두면 목록이 항상 보입니다.)
+  var FALLBACK = ["sample-banner.png"];
+
+  var cdnBase  = "https://cdn.jsdelivr.net/gh/" + OWNER + "/" + REPO + "@" + BRANCH + "/images/";
+  var pageBase = "https://" + OWNER + ".github.io/" + REPO + "/images/";
+  var rawBase  = "https://raw.githubusercontent.com/" + OWNER + "/" + REPO + "/" + BRANCH + "/images/";
+
+  document.getElementById("repoLink").href = "https://github.com/" + OWNER + "/" + REPO;
+  document.getElementById("repoLink").textContent = OWNER + "/" + REPO;
+  document.querySelectorAll('a[href*="/upload/"]').forEach(function(a){
+    a.href = "https://github.com/" + OWNER + "/" + REPO + "/upload/" + BRANCH + "/images";
+  });
+  document.getElementById("pagesBase").textContent = pageBase + "파일명.png";
+
+  var grid = document.getElementById("grid");
+  var countEl = document.getElementById("count");
+  var emptyEl = document.getElementById("empty");
+  var statusEl = document.getElementById("status");
+  var qEl = document.getElementById("q");
+  var files = [];
+  var visible = [];
+
+  function toast(msg){
+    var t = document.getElementById("toast");
+    t.textContent = msg || "복사했어요";
+    t.classList.add("show");
+    clearTimeout(t._h);
+    t._h = setTimeout(function(){ t.classList.remove("show"); }, 1600);
+  }
+
+  function copy(text, msg){
+    function done(){ toast(msg); }
+    if (navigator.clipboard && window.isSecureContext){
+      navigator.clipboard.writeText(text).then(done, function(){ legacyCopy(text, done); });
+    } else {
+      legacyCopy(text, done);
+    }
+  }
+  function legacyCopy(text, done){
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.top = "-1000px";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch(e) {}
+    document.body.removeChild(ta);
+    done();
+  }
+
+  function humanSize(b){
+    if (b == null) return "";
+    if (b < 1024) return b + " B";
+    if (b < 1024*1024) return (b/1024).toFixed(0) + " KB";
+    return (b/1024/1024).toFixed(2) + " MB";
+  }
+
+  function esc(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c];
+    });
+  }
+
+  function render(){
+    var q = (qEl.value || "").trim().toLowerCase();
+    visible = files.filter(function(f){ return !q || f.name.toLowerCase().indexOf(q) >= 0; });
+    countEl.innerHTML = "전체 <b>" + files.length + "</b>개" + (q ? " · 검색 <b>" + visible.length + "</b>개" : "");
+    emptyEl.style.display = files.length ? "none" : "block";
+    grid.innerHTML = "";
+    visible.forEach(function(f){
+      var url = cdnBase + f.name;
+      var card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML =
+        '<div class="thumb"><img loading="lazy" alt="' + esc(f.name) + '" src="' + cdnBase + encodeURIComponent(f.name) + '"></div>' +
+        '<div class="meta">' +
+          '<div class="fname">' + esc(f.name) + '</div>' +
+          '<div class="fsize">' + humanSize(f.size) + '</div>' +
+          '<div class="actions">' +
+            '<button class="primary" data-act="url">URL 복사</button>' +
+            '<button data-act="tag">&lt;img&gt; 복사</button>' +
+          '</div>' +
+        '</div>';
+      card.querySelector('[data-act="url"]').addEventListener("click", function(){ copy(url, "이미지 URL 복사 완료"); });
+      card.querySelector('[data-act="tag"]').addEventListener("click", function(){
+        copy('<img src="' + url + '" alt="' + f.name + '">', "<img> 태그 복사 완료");
+      });
+      card.querySelector(".thumb").addEventListener("click", function(){ openLightbox(f); });
+      grid.appendChild(card);
+    });
+  }
+
+  var lb = document.getElementById("lb");
+  var lbImg = document.getElementById("lbImg");
+  var current = null;
+  function openLightbox(f){
+    current = f;
+    lbImg.src = cdnBase + encodeURIComponent(f.name);
+    lbImg.alt = f.name;
+    lb.classList.add("show");
+  }
+  function closeLightbox(){ lb.classList.remove("show"); lbImg.src = ""; current = null; }
+  document.getElementById("lbClose").addEventListener("click", closeLightbox);
+  lb.addEventListener("click", function(e){ if (e.target === lb) closeLightbox(); });
+  document.addEventListener("keydown", function(e){ if (e.key === "Escape") closeLightbox(); });
+  document.getElementById("lbCopyUrl").addEventListener("click", function(){
+    if (current) copy(cdnBase + current.name, "이미지 URL 복사 완료");
+  });
+  document.getElementById("lbCopyTag").addEventListener("click", function(){
+    if (current) copy('<img src="' + cdnBase + current.name + '" alt="' + current.name + '">', "<img> 태그 복사 완료");
+  });
+
+  document.querySelectorAll("[data-copy]").forEach(function(btn){
+    btn.addEventListener("click", function(){ copy(btn.getAttribute("data-copy"), "기본 주소 복사 완료"); });
+  });
+
+  qEl.addEventListener("input", render);
+  document.getElementById("reload").addEventListener("click", function(){ load(true); });
+
+  var CACHE_KEY = "detail-images-list-v1";
+  function readCache(){
+    try {
+      var raw = localStorage.getItem(CACHE_KEY);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      if (!o || !o.at || (Date.now() - o.at) > 1000*60*10) return null;
+      return o.files;
+    } catch(e){ return null; }
+  }
+  function writeCache(list){
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), files: list })); } catch(e){}
+  }
+
+  function normalize(list){
+    var ok = /\.(png|jpe?g|gif|webp|svg|avif)$/i;
+    return list
+      .filter(function(f){ return f && f.type === "file" && ok.test(f.name); })
+      .map(function(f){ return { name: f.name, size: f.size }; })
+      .sort(function(a,b){ return a.name < b.name ? 1 : a.name > b.name ? -1 : 0; });
+  }
+
+  function load(force){
+    var cached = !force && readCache();
+    if (cached && cached.length){ files = cached; render(); }
+    else if (!files.length){ files = normalize(FALLBACK.map(function(n){ return { name:n, type:"file", size:null }; })); render(); }
+
+    var api = "https://api.github.com/repos/" + OWNER + "/" + REPO + "/contents/images?ref=" + BRANCH;
+    statusEl.textContent = "최신 목록을 확인하는 중…";
+    fetch(api, { headers: { "Accept": "application/vnd.github+json" }, cache: "no-store" })
+      .then(function(r){
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      })
+      .then(function(data){
+        if (!Array.isArray(data)) throw new Error("unexpected response");
+        files = normalize(data);
+        render();
+        writeCache(files);
+        statusEl.textContent = "최신 목록 " + new Date().toLocaleTimeString("ko-KR") + " 기준 · 새 이미지는 1~2분 뒤 이 목록에 나타납니다.";
+      })
+      .catch(function(err){
+        statusEl.textContent = "목록을 새로 못 불러왔어요 (" + err.message + "). 잠시 뒤 새로고침해 주세요. 지금 보이는 목록은 최근 저장된 목록입니다.";
+      });
+  }
+
+  load(false);
+})();
+</script>
+</body>
+</html>
